@@ -40,7 +40,13 @@ EmissionResult = Union[
     "concurrent.futures.Future[TraceEvent]",
 ]
 
+'''
+@dataclass 可以用来装饰存放数据的类，可以自动生成__eq__、__repr__、__init__等样板方法。
+__eq__方法对比的是两个实例的字段只是否一致。两个客户端连接同一个thread_id、run_id时，需要返回两个WebSocket连接。但如果使用__eq__方法的话，因为两个实例字段值一致，只会返
+回一个连接，不符合功能预期。所以设置eq=False，让对比回归object默认行为，对比内存地址，这样两个实例就完全都是独立的。
 
+default_factory的作用是用来给dataclass字段指定一个工厂函数，在每次创建实例时调用它来生成默认值———关键是每个实例拿到独立的新对象，而不是共享同一个默认值。
+'''
 @dataclass(eq=False)
 class ConnectionState:
     websocket: WebSocket
@@ -255,19 +261,37 @@ class ToolMonitor:
     def set_websocket_manager(self, websocket_manager: ConnectionManager) -> None:
         self.websocket_manager = websocket_manager
 
+    # 这是一个带参数的装饰器，所以包了两层decorator和wrapped
     def traced_tool(self, tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Wrap a synchronous LangChain tool with paired trace events."""
 
         def decorator(function: Callable[..., Any]) -> Callable[..., Any]:
+
+            # 使用标准库 inspect 获取可调用对象 function 的参数签名信息
             signature = inspect.signature(function)
 
+            # 使用@functools.wraps(function)的作用是避免原函数的__name__、__doc__等会被wrapped覆盖
             @functools.wraps(function)
             def wrapped(*args: Any, **kwargs: Any) -> Any:
                 try:
+                    """
+                    这样的目的是拿到结构化、规范化的tool_input，用于trace记录。
+                    """
+
+                    # 把调用时的位置参数+关键字参数按函数签名映射成BoundArguments对象。
+                    # 比如函数是 def f(a, b=2)，调用 f(1, b=3) 后，bound_arguments.arguments 是 {'a': 1, 'b': 3}。
                     bound_arguments = signature.bind(*args, **kwargs)
+
+                    # 把调用时没传但有默认值的参数补全。
+                    # 比如调用 f(1)，补上 b=2，得到 {'a': 1, 'b': 2}。
                     bound_arguments.apply_defaults()
+
+                    # 转成普通dict，作为tool_input记录到trace里。
                     tool_input: Dict[str, Any] = dict(bound_arguments.arguments)
                 except TypeError:
+
+                    # 如果bind失败（说明传入的参数和函数签名对不上，比如参数名写错、参数过多/过少），就降级为只记录kwargs，避免装饰器
+                    # 本身把原本的调用搞挂————错误应由被包装的函数自己抛，而不是装饰器先抛。
                     tool_input = dict(kwargs)
 
                 tool_call_id = str(uuid4())
