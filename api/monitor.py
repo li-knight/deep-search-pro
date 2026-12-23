@@ -248,9 +248,33 @@ class ConnectionManager:
 class ToolMonitor:
     """Compatibility monitor backed by the canonical trace infrastructure."""
 
+    """
+    为什么要加""？
+    
+    用字符串 "ToolMonitor" 表示这是字符串形式的前向引用，Python 不会立刻求值这个注解，而是把它原样存起来，等以后需要解析时
+    再延迟解析——那时候类已经定义好了，名字就能找到了。用字符串 "ToolMonitor" 表示这是字符串形式的前向引用，Python 不会立刻求值这个注解，
+    而是把它原样存起来，等以后需要解析时再延迟解析——那时候类已经定义好了，名字就能找到了。
+    
+    函数签名里的类型注解，是在 def 语句执行的那一刻就立刻求值的，不是等函数被调用时才求值。
+    注解不是在调用时求值的，而是在def语句执行时求值的————那时类体还没执行完，类名还没绑定，所以必须用字符串把求值推迟。
+    
+    推荐以下写法：
+    from __future__ import annotations
+
+    class ToolMonitor:
+        _instance: Optional[ToolMonitor] = None   # 不加引号也不会报错
+    
+        def __new__(cls) -> ToolMonitor:
+            ...
+    """
     _instance: Optional["ToolMonitor"] = None
     websocket_manager: Optional[ConnectionManager]
 
+
+    """
+    __new__ 是真正"造对象"的地方，你重写它就得负责把对象造出来，所以必须调 super().__new__(cls) 让父类（最终是 object）帮你分配实例；
+    用 super() 而不是写死 object，是为了让继承链正常工作；传 cls 是因为 __new__ 的第一个参数是"类"，不是实例。
+    """
     def __new__(cls) -> "ToolMonitor":
         if cls._instance is None:
             instance = super().__new__(cls)
@@ -295,6 +319,18 @@ class ToolMonitor:
                     tool_input = dict(kwargs)
 
                 tool_call_id = str(uuid4())
+
+                """
+                datetime.now(timezone.utc) vs datetime.now()
+                前者是"带时区的（aware）"，后者是"不带时区的（naive）"
+                
+                datetime.now() 用的是机器本地时间，但返回的对象不知道自己是哪个时区——它只是一串"年-月-日 时:分:秒"，
+                没有"这是北京时间还是 UTC"的标记。这就是 naive（天真）datetime。
+                datetime.now(timezone.utc) 返回的是 aware（有意识）datetime，明确标着 +00:00，表示这是 UTC 时间。
+                
+                datetime.now() 的结果依赖运行机器的时区设置。同样的代码，部署到不同时区的服务器，记录的时间完全不同，而且对象本身不告诉你它用的是哪个时区——你事后拿到这个值，根本没法还原。
+                datetime.now(timezone.utc) 的结果是全局唯一的绝对时间点，跟机器时区无关，并且对象自带 +00:00 标记，任何时候都能还原成正确的绝对时刻。
+                """
                 started_at = datetime.now(timezone.utc)
                 started_monotonic = time.perf_counter()
                 thread_id = get_thread_context() or "legacy"
