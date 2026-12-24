@@ -631,6 +631,14 @@ class ToolMonitor:
         except RuntimeError:
             current_loop = None
 
+        """
+        - Task是协程的“运行态容器”：协程是说明书（协程对象本身只是描述了一段异步流程，它自己不会运行，也不绑定任何事件循环），Task是把它排进事件循环后拿到的
+        “回执”，可以查询状态、等结果、取消它。
+        
+        - add_done_callback是必要的：这个后台任务没有await，如果它内部抛了异常，异常就臣在任务里没人管，进程退出时才打印'Task exception was never retrieved'。
+        _log_task_failure在任务结束时主动调task.exception()————既打了日志，又“消费”了异常，让它在第一时间被处理，这事后台任务的标准礼仪。
+        
+        """
         if current_loop is not None:
             task = current_loop.create_task(awaitable)
             task.add_done_callback(ToolMonitor._log_task_failure)
