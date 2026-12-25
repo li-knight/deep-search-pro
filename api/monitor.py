@@ -71,6 +71,8 @@ class ConnectionManager:
 
     def set_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop
+
+        # monitor是模块级的全局变量，而函数里的名字是调用时才查找的，不是定义时
         monitor.set_websocket_manager(self)
         print(f"[Monitor] ConnectionManager bound to loop: {id(loop)}")
 
@@ -87,6 +89,11 @@ class ConnectionManager:
             run_id=run_id,
         )
         async with self._lock:
+
+            """
+            active_connections 是两层字典，外层按 run_id 分组，内层一条连接一个条目。setdefault(key, {}) 的意思是“取出 key 对应的值，
+            没有就先放一个空字典再返回”。所以这行就是：找到或新建这个 run 的分组，把当前连接登记进去。
+            """
             self.active_connections.setdefault(run_id, {})[id(websocket)] = state
         return state
 
@@ -143,7 +150,11 @@ class ConnectionManager:
         run_id: Optional[str] = None,
     ) -> None:
         async with self._lock:
+
+            # 把这条连接从run_id分组中删除，如果删完之后run_id分组空了的话，把这个分组本身也删除掉
             if run_id in self.active_connections:
+
+                # default: 如果key不存在，返回这个默认值，而不是抛异常
                 self.active_connections[run_id].pop(id(websocket), None)
                 if not self.active_connections[run_id]:
                     self.active_connections.pop(run_id, None)
@@ -669,8 +680,16 @@ class ToolMonitor:
             task.add_done_callback(ToolMonitor._log_task_failure)
             return task
 
+        """
+        LangGraph执行同步工具时不会阻塞事件循环去直接跑，而是丢进线程池里执行。工作线程没有事件循环，所以工具埋点想发送异步事件时，本线程没有事件循环
+        来执行，只能送到主线程中的事件循环中执行。
+        """
+        # server.py 启动时 manager.set_loop(asyncio.get_running_loop()) 把主循环存下来
         manager_loop = manager.loop
         if manager_loop is not None and manager_loop.is_running():
+            """
+            这是从任意线程把携程安全投递到指定事件循环的标准API，把协程包装成Task排进目标循环的队列。
+            """
             future = asyncio.run_coroutine_threadsafe(awaitable, manager_loop)
             return future
         return asyncio.run(awaitable)
