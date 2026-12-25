@@ -52,6 +52,7 @@ class ConnectionState:
     websocket: WebSocket
     thread_id: str
     run_id: Optional[str]
+    # 控制缓冲回放期和直播期
     replaying: bool = True
     pending: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -109,9 +110,11 @@ class ConnectionManager:
                 if not self._contains_state_locked(state):
                     return
                 payloads = {
+                    # JSON兼容的dict
                     event.event_id: event.model_dump(mode="json")
                     for event in historical_events
                 }
+                # dict.update() 是字典的原地合并方法：把另一个字典（或键值对来源）的内容写进当前字典。
                 payloads.update(state.pending)
                 state.pending.clear()
                 state.replaying = False
@@ -145,6 +148,9 @@ class ConnectionManager:
                 if not self.active_connections[run_id]:
                     self.active_connections.pop(run_id, None)
                 return
+
+            # 当调用方给的run_id，在注册表的外层键里根本不存在时，进入下方判断，使用真正的身份键id(websocket)全注册表寻找该连接
+            # dict.items() 返回字典的 键值对视图，返回的不是列表，不是元组，而是一个视图对象（View），<class 'dict_items'>
             for key, connections in list(self.active_connections.items()):
                 if id(websocket) in connections:
                     connections.pop(id(websocket), None)
@@ -169,6 +175,7 @@ class ConnectionManager:
 
         if live_states:
             await asyncio.gather(
+                # 使用*进行解包，(self._send_to_state(state, payload) for state in live_states)为生成器表达式
                 *(self._send_to_state(state, payload) for state in live_states),
                 return_exceptions=True,
             )
@@ -187,6 +194,7 @@ class ConnectionManager:
     ) -> None:
         await self._send_to_state(state, sanitize_for_trace(payload))
 
+    # 找到该thread_id下所有的state，向其下所有的state发送消息
     async def send_to_thread(
         self,
         message: Dict[str, Any],
@@ -198,6 +206,16 @@ class ConnectionManager:
         states: List[ConnectionState] = []
         async with self._lock:
             for connections in self.active_connections.values():
+                """
+                这里不能使用append，必须使用extend。原因是：
+                - append(x): 把x本身当成一个元素放进去，列表长度 +1
+                - extend(iterable): 把可迭代对象拆开，逐个元素放进去，长度 +N
+                
+                这个extend中是一个可迭代器对象，必须使用extend才行
+                
+                为什么这个迭代器外面没有()包裹呢？
+                    因为生成器表达式作为函数调用的唯一位置参数时，可以省略自己的括号。
+                """
                 states.extend(
                     state
                     for state in connections.values()
@@ -223,6 +241,8 @@ class ConnectionManager:
         payload: Dict[str, Any],
     ) -> None:
         failed = False
+
+        # 这里使用锁的原因是保证一条消息的发送过程不可分割。因为send_json是一个协程，内部会await。await就意味着“我可能在这里被挂起，让别的协程先跑”。
         async with state.send_lock:
             try:
                 await asyncio.wait_for(
@@ -236,6 +256,10 @@ class ConnectionManager:
         if failed:
             await self.disconnect(state.websocket, state.run_id)
 
+    """
+    state是曾经拿到的引用，注册表是现在谁还活着的版本。
+    这个函数的作用就是确认state引用仍然是注册表上当前的在册对象，不是的话，就拒绝为它做状态迁移和回放发送。
+    """
     def _contains_state_locked(self, state: ConnectionState) -> bool:
         return (
             self.active_connections.get(state.run_id, {}).get(
@@ -479,6 +503,7 @@ class ToolMonitor:
         stored_event = await trace_store.append(trace_event)
         if self.websocket_manager is not None:
             try:
+
                 await self.websocket_manager.broadcast_event(stored_event)
             except asyncio.CancelledError:
                 raise

@@ -63,7 +63,18 @@ class TraceError(BaseModel):
     code: Optional[str] = None
     details: Any = None
 
+"""
+这是一个基于Pydantic V2的数据模型类，用于表示“规范化的追踪事件”
 
+继承自pydantic.BaseModel: Pydantic的模型基类。
+Pydantic BaseModel的核心能力：
+- 自动类型校验：传入值会按注解类型验证/转换，不合法抛ValidationError
+- 自动序列化：.model_dump()/.model_dump_json()
+    - .model_dump(): 模型实例 -> dict
+    - .model_dump_json(): 模型实例 → str（JSON 文本）
+- 不可变（通过frozen=True开启）
+- 支持字段默认值、约束、自定义验证器
+"""
 class TraceEvent(BaseModel):
     """Canonical trace event.
 
@@ -72,15 +83,22 @@ class TraceEvent(BaseModel):
     removed in schema 2.0. New integrations should consume the typed fields.
     """
 
+    # frozen=True：把模型变成不可变。实例创建后不能再赋值
     model_config = ConfigDict(frozen=True)
 
     schema_version: str = "1.0"
     type: str = "monitor_event"
+    """
+    默认值工厂——每次实例化时调用一次该 lambda 生成新 UUID
+    
+    不能协程default=str(uuid4())，因为那会在类定义时只算一次，导致所有实例共享同一个event_id
+    """
     event_id: str = Field(default_factory=lambda: str(uuid4()))
     thread_id: str
     run_id: str
     sequence: int = Field(default=0, ge=0)
 
+    # 类型是个枚举。Pydantic会校验取值必须在枚举范围内
     event: TraceEventType
     node_type: Optional[TraceNodeType] = None
     status: Optional[TraceStatus] = None
@@ -105,6 +123,14 @@ class TraceEvent(BaseModel):
     metadata: Dict[str, Any] = Field(default_factory=dict)
     data: Dict[str, Any] = Field(default_factory=dict)
 
+    """
+    @field_validator(): Pydantic V2的字段验证器装饰器
+    注册在event_id字段校验后执行这个函数
+    
+    @field_validator 必须写在 @classmethod 上面（装饰器自下而上应用，先应用 classmethod）
+    
+    UUID(value)：uuid.UUID 的构造函数，若 value 不是合法 UUID 字符串会抛 ValueError
+    """
     @field_validator("event_id")
     @classmethod
     def validate_event_id(cls, value: str) -> str:
@@ -121,6 +147,8 @@ class TraceEvent(BaseModel):
             return None
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("trace timestamps must include timezone information")
+        # astimezone会换算到目标时区，而不是简单替换tzinfo。
+        # 这样所有存进模型的时间都是同一时区（UTC），方便比较/排序/持久化
         return value.astimezone(timezone.utc)
 
 
