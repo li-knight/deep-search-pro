@@ -259,6 +259,7 @@ async def run_deep_agent(
                             # 工具和子智能体
                             for tool_call in last_msg.tool_calls:
                                 """
+                                子智能体的调用其实是以工具调用的形式进行的，工具调用的名称为task
                                   tool_call = {
                                       name: task
                                       args:{
@@ -304,6 +305,13 @@ async def run_deep_agent(
                             print("主智能体已生成最终结果")
                             final_output = last_msg.content
                     elif node_name == 'tools':
+                        """
+                        这里使用for循环的原因是：
+                        tools 节点一次执行 = 模型上一条消息里 N 个 tool_calls 的并发执行结果，N 条 ToolMessage 打包在同一个 update 里（LangGraph 用 
+                        asyncio.gather 并发跑）。for 循环逐条取出结果、按 tool_call_id 找回 pending_agents 里注册的子智能体 span 并逐个关闭——model 分
+                        支“放”（注册 N 个 pending），tools 分支“收”（逐条 pop 配对）。没有这个循环，并行子智能体的 trace 就永远闭合不了。
+                        对比记忆：model 一步只产 1 条 AIMessage（取 [-1]），tools 一步可产 N 条 ToolMessage（必须遍历）。
+                        """
                         for tool_message in messages:
                             task_call_id = getattr(
                                 tool_message,

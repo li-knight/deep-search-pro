@@ -50,6 +50,11 @@ _current_agent_id_ctx: ContextVar[Optional[str]] = ContextVar(
 )
 
 
+"""
+Token是什么？
+
+set()的返回值是一个Token（凭据），它记录了“set之前这个变量是什么状态”。reset(token)不是清空，而是精准回滚到那次set之前的状态。
+"""
 def set_session_context(path: str) -> Token:
     """
     设置当前请求链路的会话目录。

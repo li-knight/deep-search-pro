@@ -32,6 +32,7 @@ def _positive_env_int(name: str, default: int) -> int:
 class _RunRecord:
     thread_id: str
     run_id: str
+    # Deque用来定义双端队列
     events: Deque[TraceEvent]
     status: TraceStatus = TraceStatus.PENDING
     started_at: Optional[datetime] = None
@@ -82,6 +83,11 @@ class InMemoryTraceStore:
         )
         if self.max_events_per_run <= 0 or self.max_runs <= 0:
             raise ValueError("trace store capacities must be positive")
+
+        """
+        OrderedDict 是Python 标准库 collections 模块中的一个字典子类，核心特点是显式维护键的插入顺序，并提供一些普通dict没有的顺序
+        相关方法。
+        """
         self._runs: "OrderedDict[str, _RunRecord]" = OrderedDict()
         self._thread_runs: Dict[str, "OrderedDict[str, None]"] = {}
         self._lock = asyncio.Lock()
@@ -112,6 +118,7 @@ class InMemoryTraceStore:
                 raise ValueError("a run may contain only one terminal event")
 
             next_sequence = record.last_sequence + 1
+            # model_copy是Pydantic V2 的模型实例方法，用来复制一个模型实例。
             stored_event = event.model_copy(update={"sequence": next_sequence})
             if len(record.events) >= self.max_events_per_run:
                 record.events.popleft()
@@ -171,6 +178,7 @@ class InMemoryTraceStore:
 
     def _create_run_locked(self, thread_id: str, run_id: str) -> _RunRecord:
         while len(self._runs) >= self.max_runs:
+            # 对OrderDict调用iter()得到按插入顺序排列的key迭代器，next()取第一个最早创建的run。
             oldest_run_id = next(iter(self._runs))
             self._remove_run_locked(oldest_run_id)
         record = _RunRecord(
@@ -183,6 +191,10 @@ class InMemoryTraceStore:
         return record
 
     def _remove_run_locked(self, run_id: str) -> None:
+        """
+        不能直接self._runs.pop()：这个run_id同时存在于_thread_runs[thread_id] 里，只删_runs会留下"幽灵key"，
+        该方法会把两张表一起清理，并且当某个thread下一个run都不剩时，顺手把那个空的OrderDict也删除掉，避免内存泄露。
+        """
         record = self._runs.pop(run_id, None)
         if record is None:
             return
