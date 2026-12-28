@@ -15,14 +15,14 @@ import {
   takeRenderBatch,
 } from "./chat-interactions.js?v=20260910-5";
 import { renderMarkdown } from "./markdown.js?v=20260910-5";
-import { RunClient } from "./run-client.js?v=20260910-6";
+import { RunClient } from "./run-client.js?v=20260910-7";
 import {
   createSessionRecord,
   parseChatSelection,
   SessionRepository,
   traceUrl,
 } from "./session.js?v=20260910-5";
-import { ConsoleStore, isTerminalStatus, ROLE_DEFINITIONS } from "./state.js?v=20260910-6";
+import { ConsoleStore, isTerminalStatus, ROLE_DEFINITIONS } from "./state.js?v=20260910-7";
 
 const elements = Object.fromEntries(
   [...document.querySelectorAll("[id]")].map((element) => [element.id, element]),
@@ -240,6 +240,7 @@ function renderSessions(snapshot) {
   }
 
   for (const session of sessions) {
+    const item = makeElement("li", "session-entry");
     const button = makeElement("button", "session-item");
     button.type = "button";
     button.classList.toggle("active", session.threadId === snapshot.threadId);
@@ -251,10 +252,36 @@ function renderSessions(snapshot) {
     meta.append(makeElement("time", "", formatSessionTime(session.updatedAt)));
     button.append(meta);
     button.addEventListener("click", () => activateSession(session));
-    fragment.append(button);
+    item.append(button);
+
+    const remove = makeElement("button", "session-remove");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `删除会话：${session.title || "新对话"}`);
+    remove.title = "删除会话";
+    remove.append(makeElement("span", "session-remove-icon", "✕"));
+    // stopPropagation：删除按钮和会话按钮同层嵌在 li 里，
+    // 不拦住 click 就会先触发 activateSession 再删除，产生"跳走又回来"的闪动。
+    remove.addEventListener("click", (event) => {
+      event.stopPropagation();
+      deleteSession(session);
+    });
+    item.append(remove);
+    fragment.append(item);
   }
 
   elements["session-list"].replaceChildren(fragment);
+}
+
+function deleteSession(session) {
+  const title = session.title || "新对话";
+  // confirm 防手滑：删除只清 localStorage 的会话入口，
+  // 服务端的 trace / checkpoint 记录不受影响（换过 sqlite 后模型记忆仍在）。
+  if (!window.confirm(`删除会话「${title}」？\n仅移除侧边栏入口，不影响服务端已保存的记录。`)) {
+    return;
+  }
+  repository.remove(session.threadId);
+  renderSessions(store.snapshot);
+  showNotice(`已删除会话：${title.slice(0, 24)}`);
 }
 
 function makeAssistantHeading() {

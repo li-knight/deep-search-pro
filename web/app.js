@@ -1,6 +1,6 @@
 import { downloadUrl } from "./api.js?v=20260910-5";
 import { renderMarkdown, stringifyValue } from "./markdown.js?v=20260910-5";
-import { RunClient } from "./run-client.js?v=20260910-6";
+import { RunClient } from "./run-client.js?v=20260910-7";
 import {
   chatUrl,
   createSessionRecord,
@@ -11,11 +11,11 @@ import {
 import {
   ConsoleStore,
   ROLE_DEFINITIONS,
-} from "./state.js?v=20260910-6";
+} from "./state.js?v=20260910-7";
 import {
   ExecutionVisualizer,
   statusForNode,
-} from "./visualizer.js?v=20260910-6";
+} from "./visualizer.js?v=20260910-7";
 import {
   traceCallRecords,
   traceRecordKind,

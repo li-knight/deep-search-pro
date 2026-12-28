@@ -25,6 +25,10 @@ export function upsertSession(sessions, record) {
     .slice(0, MAX_SESSIONS);
 }
 
+export function removeSession(sessions, threadId) {
+  return sessions.filter((item) => item.threadId !== threadId);
+}
+
 export function parseTraceSelection(search, fallback = {}) {
   const params = new URLSearchParams(search);
   const hasThreadId = params.has("thread_id");
@@ -93,6 +97,17 @@ export class SessionRepository {
 
   save(record) {
     const sessions = upsertSession(this.list(), record);
+    this.persist(sessions);
+    return sessions;
+  }
+
+  remove(threadId) {
+    const sessions = removeSession(this.list(), threadId);
+    this.persist(sessions);
+    return sessions;
+  }
+
+  persist(sessions) {
     try {
       this.storage?.setItem(STORAGE_KEY, JSON.stringify(sessions));
     } catch {

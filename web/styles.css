@@ -319,6 +319,46 @@ textarea::placeholder { color: #89929c; }
   box-shadow: inset 2px 0 var(--teal);
 }
 
+/* li 包裹：会话按钮占满宽度，删除键叠在右上角。
+   常显而不是 hover 才出现——触屏设备没有 hover。 */
+.session-entry {
+  position: relative;
+  margin-bottom: 3px;
+}
+
+.session-entry .session-item {
+  margin-bottom: 0;
+  padding-right: 30px;
+}
+
+.session-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  text-align: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  opacity: 0.55;
+}
+
+.session-remove:hover {
+  color: var(--red);
+  border-color: var(--line-strong);
+  background: var(--surface);
+  opacity: 1;
+}
+
 .session-title {
   display: block;
   overflow: hidden;

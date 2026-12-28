@@ -116,9 +116,20 @@ def load_main_agent_module(monkeypatch):
     )
     module("langgraph")
     module("langgraph.checkpoint")
+    # main_agent.py 改用 AsyncSqliteSaver（sqlite 落盘 checkpoint）后，
+    # 这里一并伪造 aiosqlite 和 langgraph.checkpoint.sqlite.aio，
+    # 避免测试真实触碰磁盘上的 db 文件。
+    # aiosqlite.connect(...) 在业务代码里是 await 调用，stub 必须是协程函数。
+    async def fake_connect(*args, **kwargs):
+        return object()
+
+    module("aiosqlite", connect=fake_connect)
     module(
-        "langgraph.checkpoint.memory",
-        InMemorySaver=lambda: object(),
+        "langgraph.checkpoint.sqlite",
+    )
+    module(
+        "langgraph.checkpoint.sqlite.aio",
+        AsyncSqliteSaver=lambda conn: object(),
     )
 
     source_path = (

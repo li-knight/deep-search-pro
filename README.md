@@ -382,7 +382,7 @@ pytest -q
 
 ### 进阶级（工程能力）
 
-- [ ] **把 InMemorySaver 换成 SqliteSaver**：让 Agent 对话历史持久化，重启不丢失
+- [x] **把 InMemorySaver 换成 SqliteSaver**：让 Agent 对话历史持久化，重启不丢失
 - [ ] **把 Trace store 持久化**：用 SQLite 或 Redis 保存 `run_id` 轨迹
 - [ ] **给 Trace 事件加导出**：把某次运行导出成 JSON / Markdown 调试报告
 - [ ] **给子智能体加"反思"机制**：让子智能体执行完后再自我检查一遍，提高准确性

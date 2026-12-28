@@ -6,6 +6,7 @@ import {
   createSessionRecord,
   parseChatSelection,
   parseTraceSelection,
+  removeSession,
   restoredQuery,
   SessionRepository,
   traceUrl,
@@ -99,4 +100,31 @@ test("SessionRepository safely handles invalid stored JSON", () => {
 
   assert.deepEqual(repository.list(), []);
   assert.equal(repository.save(createSessionRecord({ threadId: "thread-1" })).length, 1);
+});
+
+test("removeSession drops only the targeted thread", () => {
+  const keep = createSessionRecord({ threadId: "thread-keep", query: "保留" });
+  const drop = createSessionRecord({ threadId: "thread-drop", query: "删除" });
+
+  const result = removeSession([keep, drop], "thread-drop");
+
+  assert.deepEqual(result.map((item) => item.threadId), ["thread-keep"]);
+});
+
+test("SessionRepository.remove persists the removal", () => {
+  const entries = new Map();
+  const storage = {
+    getItem: (key) => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, String(value)),
+  };
+  const repository = new SessionRepository(storage);
+  repository.save(createSessionRecord({ threadId: "thread-1", query: "第一问" }));
+  repository.save(createSessionRecord({ threadId: "thread-2", query: "第二问" }));
+
+  repository.remove("thread-1");
+
+  assert.deepEqual(
+    repository.list().map((item) => item.threadId),
+    ["thread-2"],
+  );
 });

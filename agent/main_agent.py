@@ -2,7 +2,6 @@ from agent.subagents.knowledge_base_agent import knowledge_base_agent
 from agent.subagents.database_query_agent import database_query_agent
 from agent.subagents.network_search_agent import network_search_agent
 from agent.subagents.weather_query_agent import weather_query_agent
-from langgraph.checkpoint.memory import InMemorySaver
 
 # main_agent tool导入
 from tools.markdown_tools import generate_markdown
@@ -23,6 +22,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import aiosqlite
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
 from api.context import (
     reset_current_agent_context,
     reset_current_entity_context,
@@ -37,18 +39,52 @@ from api.context import (
 )
 from api.trace_models import TraceEventType, TraceNodeType, TraceStatus
 
-main_agent = create_deep_agent(
-   model = model,
-   system_prompt=main_agent_content['system_prompt'],
-   tools= [generate_markdown,convert_md_to_pdf,read_file_content],
-   checkpointer=InMemorySaver(),
-   subagents=[
-       database_query_agent,
-       network_search_agent,
-       knowledge_base_agent,
-       weather_query_agent
-   ]
-)
+
+# checkpoint 落盘位置：output/ 已被 .gitignore 归为运行时数据，
+# 且 /api/files 只按显式 path 列 session 目录，不会把该文件暴露给前端。
+checkpoint_db_path = Path(__file__).parents[1] / "output" / "checkpoints.db"
+
+
+async def build_main_agent() -> Any:
+    """
+    异步工厂：为什么不能在模块顶层直接构造？
+
+    1. AsyncSqliteSaver 的 __init__ 调用了 asyncio.get_running_loop()，
+       需要"已运行的事件循环"，而 import 发生在事件循环启动之前（uvicorn 加载模块时）。
+    2. aiosqlite 的连接同样要在循环里创建，它的所有操作都会被投递回这个循环。
+    3. main_agent 以前是模块级单例；改用懒加载后，第一次调用本工厂时才真正
+       建连接、建表（setup 在首次使用时自动触发）、编译图。
+
+    缓存到全局后，后续调用直接复用同一个 saver 和图实例——
+    sqlite 连接不能被重复创建，否则同一个 thread_id 的写入会分散在多个连接上。
+    """
+    global main_agent
+
+    if main_agent is not None:
+        return main_agent
+
+    checkpoint_db_path.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint_conn = await aiosqlite.connect(str(checkpoint_db_path))
+    checkpointer = AsyncSqliteSaver(checkpoint_conn)
+
+    main_agent = create_deep_agent(
+       model = model,
+       system_prompt=main_agent_content['system_prompt'],
+       tools= [generate_markdown,convert_md_to_pdf,read_file_content],
+       checkpointer=checkpointer,
+       subagents=[
+           database_query_agent,
+           network_search_agent,
+           knowledge_base_agent,
+           weather_query_agent
+       ]
+    )
+    return main_agent
+
+
+# 模块级引用保留为 None，由 build_main_agent() 懒加载填充。
+# api/server.py 和本文件的 run_deep_agent 都改为先 await build_main_agent()。
+main_agent = None
 
 # 执行
 """
@@ -231,6 +267,10 @@ async def run_deep_agent(
                 "thread_id": session_id,
             }
         }
+
+        # 懒加载：首次调用时才建 sqlite 连接并编译图；之后复用缓存的实例。
+        agent = await build_main_agent()
+
         path_instruction = f"""
     【工作环境指令】
     工作目录: {relative_session_dir_str}
@@ -244,7 +284,7 @@ async def run_deep_agent(
     4. 若存在上传文件，请先分析内容
     """
 
-        async for chunk in main_agent.astream({
+        async for chunk in agent.astream({
             "messages":[
                 {
                     "role":"user","content":task_query+path_instruction
