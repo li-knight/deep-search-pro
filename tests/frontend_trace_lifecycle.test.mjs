@@ -115,6 +115,50 @@ test("terminal agent failure replaces the running row with its error", (context)
   assert.equal(store.snapshot.roles.network.status, "failed");
 });
 
+test("weather agent and tool events map to the weather role", (context) => {
+  installMemoryStorage(context);
+  const store = new ConsoleStore({ threadId: "thread-1", runId: "run-1" });
+
+  store.addEvent({
+    event_id: "event-weather-agent-start",
+    thread_id: "thread-1",
+    run_id: "run-1",
+    sequence: 1,
+    event: "agent_started",
+    node_type: "agent",
+    status: "running",
+    entity_id: "weather-agent-1",
+    tool_call_id: "weather-agent-1",
+    name: "天气查询助手",
+    timestamp: "2026-09-10T03:00:00.000Z",
+    input: { description: "查询上海实时天气" },
+  });
+  store.addEvent(toolEvent({
+    event_id: "event-weather-tool-start",
+    sequence: 2,
+    entity_id: "weather-tool-1",
+    tool_call_id: "weather-tool-1",
+    name: "天气查询工具",
+    input: { city: "上海" },
+  }));
+  store.addEvent(toolEvent({
+    event_id: "event-weather-tool-completed",
+    sequence: 3,
+    event: "tool_completed",
+    status: "completed",
+    entity_id: "weather-tool-1",
+    tool_call_id: "weather-tool-1",
+    name: "天气查询工具",
+    input: null,
+    output: "【上海】实时天气：晴，温度 12°C",
+  }));
+
+  assert.equal(store.snapshot.roles.weather.observed, true);
+  assert.equal(store.snapshot.roles.weather.status, "completed");
+  assert.equal(store.snapshot.roles.weather.count, 1);
+  assert.equal(store.snapshot.roles.weather.lastEvent.event, "tool_completed");
+});
+
 test("terminal run event replaces the active row but retains the original request", (context) => {
   installMemoryStorage(context);
   const store = new ConsoleStore({ threadId: "thread-1", runId: "run-1" });

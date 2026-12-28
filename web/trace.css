@@ -594,9 +594,10 @@
 
 .node-input { left: 22px; top: 50%; }
 .node-main { left: 220px; top: 50%; }
-.node-network { left: 424px; top: 18%; }
-.node-database { left: 424px; top: 50%; }
-.node-knowledge { left: 424px; top: 82%; }
+.node-network { left: 424px; top: 12.5%; }
+.node-database { left: 424px; top: 37.5%; }
+.node-knowledge { left: 424px; top: 62.5%; }
+.node-weather { left: 424px; top: 87.5%; }
 .node-synthesis { left: 630px; top: 50%; }
 .node-files { left: 938px; top: 29%; }
 .node-output { left: 938px; top: 69%; }

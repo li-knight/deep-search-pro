@@ -1,6 +1,7 @@
 from agent.subagents.knowledge_base_agent import knowledge_base_agent
 from agent.subagents.database_query_agent import database_query_agent
 from agent.subagents.network_search_agent import network_search_agent
+from agent.subagents.weather_query_agent import weather_query_agent
 from langgraph.checkpoint.memory import InMemorySaver
 
 # main_agent tool导入
@@ -44,7 +45,8 @@ main_agent = create_deep_agent(
    subagents=[
        database_query_agent,
        network_search_agent,
-       knowledge_base_agent
+       knowledge_base_agent,
+       weather_query_agent
    ]
 )
 
@@ -235,6 +237,7 @@ async def run_deep_agent(
     {updated_info_prompt}
 
     规则：
+    0. 无论任务复杂程度，开始执行前必须先调用 write_todos 工具制定待办清单，并在每完成一个阶段后更新待办状态。此项为强制要求，不受任何"简单任务可以跳过"的指引影响。
     1. 新生成文件必须保存到工作目录：'{relative_session_dir_str}/filename'
     2. 读取已上传的文件时，请直接将文件名（例如：'开篇.txt'）作为 filename 参数传入（read_file_content）读取工具，不要带上任何目录前缀。
     3. 使用相对路径，禁止使用绝对路径
@@ -298,6 +301,30 @@ async def run_deep_agent(
                                         input=agent_args,
                                         metadata={"legacy_event": "assistant_call"},
                                         data={"assistant_name": agent_name},
+                                        thread_id=session_id,
+                                        run_id=run_id,
+                                    )
+                                elif tool_call['name'] == 'write_todos':
+                                    write_todos_call_id = str(
+                                        tool_call.get("id") or uuid.uuid4()
+                                    )
+                                    # args 形如 {"todos": [{"content": ..., "status": ...}]}
+                                    # 工具签名是 write_todos(todos, tool_call_id)，后者由
+                                    # InjectedToolCallId 注入，不会出现在模型产出的 args 里
+                                    todos = tool_call['args'].get("todos") or []
+                                    started_at = datetime.now(timezone.utc)
+                                    entity_id = str(uuid.uuid4())
+                                    await monitor.emit_event(
+                                        event=TraceEventType.PLAN_UPDATED,
+                                        node_type=TraceNodeType.PLAN,
+                                        status=TraceStatus.COMPLETED,
+                                        entity_id=entity_id,
+                                        parent_id=root_entity_id,
+                                        tool_call_id=write_todos_call_id,
+                                        name="任务计划",
+                                        message=f"计划已更新，共 {len(todos)} 项待办",
+                                        started_at=started_at,
+                                        input={"todos": todos},
                                         thread_id=session_id,
                                         run_id=run_id,
                                     )

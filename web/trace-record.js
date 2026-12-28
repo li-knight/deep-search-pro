@@ -10,6 +10,7 @@ const KIND_LABELS = {
   model: "模型调用",
   retriever: "知识检索",
   report: "报告生成",
+    plan: "计划更新",
 };
 
 function compactText(value, limit = 160) {

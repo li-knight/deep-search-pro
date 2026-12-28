@@ -15,14 +15,14 @@ import {
   takeRenderBatch,
 } from "./chat-interactions.js?v=20260910-5";
 import { renderMarkdown } from "./markdown.js?v=20260910-5";
-import { RunClient } from "./run-client.js?v=20260910-5";
+import { RunClient } from "./run-client.js?v=20260910-6";
 import {
   createSessionRecord,
   parseChatSelection,
   SessionRepository,
   traceUrl,
 } from "./session.js?v=20260910-5";
-import { ConsoleStore, isTerminalStatus, ROLE_DEFINITIONS } from "./state.js?v=20260910-5";
+import { ConsoleStore, isTerminalStatus, ROLE_DEFINITIONS } from "./state.js?v=20260910-6";
 
 const elements = Object.fromEntries(
   [...document.querySelectorAll("[id]")].map((element) => [element.id, element]),

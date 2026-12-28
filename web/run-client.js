@@ -6,7 +6,7 @@ import {
   startTask,
   uploadFiles,
 } from "./api.js?v=20260910-5";
-import { isTerminalStatus } from "./state.js?v=20260910-5";
+import { isTerminalStatus } from "./state.js?v=20260910-6";
 
 export class RunClient {
   constructor({ store, onNotice = () => {} }) {

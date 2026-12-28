@@ -37,6 +37,33 @@ class TaskResultMessage:
     content = "库存查询完成"
 
 
+class WriteTodosCallMessage:
+    """模拟 model 节点产出的一条 AIMessage：本轮调用 write_todos 制定计划。"""
+
+    content = ""
+    tool_calls = [
+        {
+            "name": "write_todos",
+            "id": "todo-call-1",
+            "args": {
+                "todos": [
+                    {"content": "查询天气", "status": "in_progress"},
+                    {"content": "汇总回答", "status": "pending"},
+                ]
+            },
+        }
+    ]
+
+
+class TodoResultMessage:
+    """模拟 tools 节点执行完 write_todos 后回填的 ToolMessage。"""
+
+    tool_calls = []
+    tool_call_id = "todo-call-1"
+    status = "success"
+    content = "Updated todo list"
+
+
 class FakeDeepAgent:
     def __init__(self) -> None:
         self.fail = False
@@ -73,12 +100,20 @@ def load_main_agent_module(monkeypatch):
         "agent.subagents.network_search_agent",
         network_search_agent={},
     )
+    module(
+        "agent.subagents.weather_query_agent",
+        weather_query_agent={},
+    )
     module("tools.markdown_tools", generate_markdown=lambda: None)
     module("tools.pdf_tools", convert_md_to_pdf=lambda: None)
     module("tools.upload_file_read_tool", read_file_content=lambda: None)
     module("deepagents", create_deep_agent=lambda **kwargs: fake_graph)
     module("agent.llm", model=object())
-    module("agent.prompts", main_agent_content={"system_prompt": "unchanged"})
+    module(
+        "agent.prompts",
+        main_agent_content={"system_prompt": "unchanged"},
+        sub_agents_content={},
+    )
     module("langgraph")
     module("langgraph.checkpoint")
     module(
@@ -182,6 +217,57 @@ def test_subagent_task_response_completes_the_matching_agent(monkeypatch) -> Non
         }
         assert agent_events[1].output == "库存查询完成"
         assert agent_events[1].duration_ms is not None
+
+    asyncio.run(scenario())
+
+
+def test_write_todos_call_emits_plan_updated_without_breaking_the_run(
+    monkeypatch,
+) -> None:
+    async def scenario() -> None:
+        await trace_store.clear_all()
+        loaded, fake_graph = load_main_agent_module(monkeypatch)
+        fake_graph.chunks = [
+            {"model": {"messages": [WriteTodosCallMessage()]}},
+            {"tools": {"messages": [TodoResultMessage()]}},
+            {"model": {"messages": [FakeMessage()]}},
+        ]
+        with tempfile.TemporaryDirectory(
+            prefix=".trace-test-",
+            dir=Path.cwd(),
+        ) as temporary_directory:
+            loaded.project_root_path = Path(temporary_directory)
+            previous_manager = monitor.websocket_manager
+            monitor.websocket_manager = None
+            try:
+                await loaded.run_deep_agent(
+                    "query",
+                    "thread-1",
+                    "run-write-todos",
+                )
+            finally:
+                monitor.websocket_manager = previous_manager
+
+        events = await trace_store.list_events("run-write-todos")
+        plan_events = [
+            event for event in events
+            if event.event == TraceEventType.PLAN_UPDATED
+        ]
+        # 单点事件：只有一条，夹在 session_created 和最终结果之间
+        assert len(plan_events) == 1
+        assert plan_events[0].node_type.value == "plan"
+        assert plan_events[0].status == TraceStatus.COMPLETED
+        assert plan_events[0].name == "任务计划"
+        assert plan_events[0].input == {
+            "todos": [
+                {"content": "查询天气", "status": "in_progress"},
+                {"content": "汇总回答", "status": "pending"},
+            ]
+        }
+        # run 正常收尾：write_todos 的 ToolMessage 不该误伤 agent span 或终止状态
+        assert events[-1].event == TraceEventType.RUN_COMPLETED
+        assert events[-1].status == TraceStatus.COMPLETED
+        assert events[-1].output == "final answer"
 
     asyncio.run(scenario())
 

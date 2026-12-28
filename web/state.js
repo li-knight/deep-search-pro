@@ -17,6 +17,10 @@ export const ROLE_DEFINITIONS = {
     label: "Knowledge Base",
     purpose: "Queries configured RAGFlow knowledge assistants.",
   },
+  weather: {
+    label: "Weather Query",
+    purpose: "Queries real-time weather for Chinese cities via QWeather.",
+  },
   files: {
     label: "Report / Files",
     purpose: "Generates Markdown, PDF, and other task artifacts.",
@@ -30,6 +34,7 @@ const ACTIVE_EVENTS = new Set([
   "model_started",
   "retrieval_started",
   "report_started",
+  "plan_updated",
 ]);
 const COMPLETED_EVENTS = new Set([
   "agent_completed",
@@ -135,6 +140,9 @@ export function roleForEvent(event) {
   if (event.event === "run_started" || TERMINAL_EVENTS.has(event.event)) {
     return "main";
   }
+  if (event.event === "plan_updated") {
+    return "main";                        // 计划是主智能体自己的行为
+  }
   if (event.event?.startsWith("report_")) {
     return "files";
   }
@@ -142,12 +150,14 @@ export function roleForEvent(event) {
     if (containsAny(name, ["网络", "network", "tavily"])) return "network";
     if (containsAny(name, ["数据库", "database", "mysql", "sql"])) return "database";
     if (containsAny(name, ["ragflow", "知识", "knowledge"])) return "knowledge";
+    if (containsAny(name, ["天气", "weather"])) return "weather";
   }
   if (nodeType === "tool") {
     if (containsAny(name, ["markdown", "pdf", "文档生成", "转pdf"])) return "files";
     if (containsAny(name, ["网络", "internet", "tavily"])) return "network";
     if (containsAny(name, ["数据库", "mysql", "sql", "table"])) return "database";
     if (containsAny(name, ["ragflow", "知识", "retriev"])) return "knowledge";
+    if (containsAny(name, ["天气", "weather"])) return "weather";
   }
   return null;
 }

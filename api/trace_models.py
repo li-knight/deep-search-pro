@@ -28,6 +28,7 @@ class TraceEventType(str, Enum):
     REPORT_FAILED = "report_failed"
     MESSAGE_SENT = "message_sent"
     SESSION_CREATED = "session_created"
+    PLAN_UPDATED = "plan_updated"
 
 
 class TraceNodeType(str, Enum):
@@ -40,6 +41,7 @@ class TraceNodeType(str, Enum):
     REPORT = "report"
     OUTPUT = "output"
     MESSAGE = "message"
+    PLAN = "plan"
 
 
 class TraceStatus(str, Enum):

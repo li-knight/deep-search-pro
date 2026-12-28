@@ -9,7 +9,7 @@
   <title>运行详情 - Deep Search</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
   <link rel="stylesheet" href="/static/styles.css?v=20260910-5">
-  <link rel="stylesheet" href="/static/trace.css?v=20260910-5">
+  <link rel="stylesheet" href="/static/trace.css?v=20260910-6">
 </head>
 <body>
   <a class="skip-link" href="#main-content">跳到运行详情</a>
@@ -125,8 +125,12 @@
                 <span class="role-index">04</span><span class="role-main"><strong>Knowledge Base</strong><small data-agent-event>未观察到事件</small></span>
                 <span class="badge" data-agent-status>Idle</span><span class="role-meta"><span data-agent-availability>状态未报告</span><span data-agent-count>0 次触发</span></span>
               </button>
+              <button class="role-item" type="button" data-role="weather">
+                <span class="role-index">05</span><span class="role-main"><strong>Weather Query</strong><small data-agent-event>未观察到事件</small></span>
+                <span class="badge" data-agent-status>Idle</span><span class="role-meta"><span data-agent-availability>状态未报告</span><span data-agent-count>0 次触发</span></span>
+              </button>
               <button class="role-item" type="button" data-role="files">
-                <span class="role-index">05</span><span class="role-main"><strong>Report / Files</strong><small data-agent-event>未观察到事件</small></span>
+                <span class="role-index">06</span><span class="role-main"><strong>Report / Files</strong><small data-agent-event>未观察到事件</small></span>
                 <span class="badge" data-agent-status>Idle</span><span class="role-meta"><span data-agent-availability>状态未报告</span><span data-agent-count>0 次触发</span></span>
               </button>
             </nav>
@@ -156,6 +160,7 @@
                     <button class="graph-node node-network" type="button" data-node="network" data-status="idle"><span class="node-kicker">Conditional</span><strong>Network Search</strong><span class="node-detail">Not invoked</span><span class="badge">Idle</span></button>
                     <button class="graph-node node-database" type="button" data-node="database" data-status="idle"><span class="node-kicker">Conditional</span><strong>Database Query</strong><span class="node-detail">Not invoked</span><span class="badge">Idle</span></button>
                     <button class="graph-node node-knowledge" type="button" data-node="knowledge" data-status="idle"><span class="node-kicker">Conditional</span><strong>Knowledge Base</strong><span class="node-detail">Not invoked</span><span class="badge">Idle</span></button>
+                    <button class="graph-node node-weather" type="button" data-node="weather" data-status="idle"><span class="node-kicker">Conditional</span><strong>Weather Query</strong><span class="node-detail">Not invoked</span><span class="badge">Idle</span></button>
                     <button class="graph-node node-synthesis" type="button" data-node="synthesis" data-status="unknown"><span class="node-kicker">Main Agent</span><strong>Synthesis</strong><span class="node-detail">No explicit event</span><span class="badge">Unknown</span></button>
                     <button class="graph-node node-files" type="button" data-node="files" data-status="idle"><span class="node-kicker">Artifacts</span><strong>Report / Files</strong><span class="node-detail">No files observed</span><span class="badge">Idle</span></button>
                     <button class="graph-node node-output" type="button" data-node="output" data-status="idle"><span class="node-kicker">Result</span><strong>Final Output</strong><span class="node-detail">Awaiting completion</span><span class="badge">Idle</span></button>
@@ -214,6 +219,6 @@
   <div class="notice hidden" id="notice" role="status" aria-live="polite">
     <span id="notice-text"></span><button type="button" id="dismiss-notice">关闭</button>
   </div>
-  <script type="module" src="/static/app.js?v=20260910-5"></script>
+  <script type="module" src="/static/app.js?v=20260910-6"></script>
 </body>
 </html>

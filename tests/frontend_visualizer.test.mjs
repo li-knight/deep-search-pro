@@ -3,15 +3,17 @@ import assert from "node:assert/strict";
 
 import { edgePath, EDGE_DEFINITIONS, nextZoom } from "../web/visualizer.js";
 
-test("graph preserves the existing eleven observed topology edges", () => {
+test("graph preserves the existing thirteen observed topology edges", () => {
   assert.deepEqual(EDGE_DEFINITIONS, [
     ["input", "main", false],
     ["main", "network", true],
     ["main", "database", true],
     ["main", "knowledge", true],
+    ["main", "weather", true],
     ["network", "synthesis", true],
     ["database", "synthesis", true],
     ["knowledge", "synthesis", true],
+    ["weather", "synthesis", true],
     ["main", "synthesis", false],
     ["synthesis", "files", true],
     ["synthesis", "output", false],
