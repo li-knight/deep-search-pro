@@ -29,6 +29,7 @@ class TraceEventType(str, Enum):
     MESSAGE_SENT = "message_sent"
     SESSION_CREATED = "session_created"
     PLAN_UPDATED = "plan_updated"
+    AGENT_REFLECTED = "agent_reflected"
 
 
 class TraceNodeType(str, Enum):
